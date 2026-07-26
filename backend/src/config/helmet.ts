@@ -1,25 +1,51 @@
 import type { HelmetOptions } from "helmet";
 
-/**
- * Explicit CSP + header policy. See 10-Security-Architecture.md §7.2.
- */
+import { env } from "./env";
+
 export const helmetOptions: HelmetOptions = {
-  contentSecurityPolicy: {
-    directives: {
-      defaultSrc: ["'self'"],
-      connectSrc: ["'self'"],
-      imgSrc: ["'self'", "data:"],
-      scriptSrc: ["'self'"],
-      frameAncestors: ["'none'"],
-      objectSrc: ["'none'"],
-      baseUri: ["'self'"],
-    },
+  contentSecurityPolicy:
+    env.NODE_ENV === "production"
+      ? {
+          directives: {
+            defaultSrc: ["'self'"],
+            connectSrc: ["'self'"],
+            scriptSrc: ["'self'"],
+            styleSrc: ["'self'"],
+            imgSrc: ["'self'", "data:"],
+            fontSrc: ["'self'"],
+            objectSrc: ["'none'"],
+            baseUri: ["'self'"],
+            formAction: ["'self'"],
+            frameAncestors: ["'none'"],
+          },
+        }
+      : false,
+
+  hsts:
+    env.NODE_ENV === "production"
+      ? {
+          maxAge: 31536000,
+          includeSubDomains: true,
+        }
+      : false,
+
+  frameguard: {
+    action: "deny",
   },
-  hsts: {
-    maxAge: 31536000,
-    includeSubDomains: true,
+
+  referrerPolicy: {
+    policy: "strict-origin-when-cross-origin",
   },
-  referrerPolicy: { policy: "strict-origin-when-cross-origin" },
-  frameguard: { action: "deny" },
+
+  crossOriginEmbedderPolicy: false,
+
+  crossOriginResourcePolicy: {
+    policy: "same-site",
+  },
+
+  dnsPrefetchControl: {
+    allow: false,
+  },
+
   noSniff: true,
 };

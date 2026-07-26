@@ -1,7 +1,5 @@
-import pino from "pino";
+import { logger } from "../config/logger";
 
-import { loggerConfig } from "../config/logger";
-
-export const securityLogger = pino(loggerConfig).child({
+export const securityLogger = logger.child({
   module: "security",
 });

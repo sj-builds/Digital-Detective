@@ -1,18 +1,38 @@
 import type { NextFunction, Request, Response } from "express";
 
-export function errorMiddleware(
-  err: unknown,
-  _req: Request,
+import { errorLogger } from "../logger/error.logger";
+import { mapError } from "../shared/utils/error-mappers";
+import { createErrorResponse } from "../shared/utils/error-response";
+
+export const errorMiddleware = (
+  error: unknown,
+  req: Request,
   res: Response,
   _next: NextFunction,
-): void {
-  console.error(err);
+): void => {
+  const appError = mapError(error);
 
-  res.status(500).json({
-    success: false,
-    error: {
-      code: "INTERNAL_SERVER_ERROR",
-      message: "Internal Server Error",
-    },
-  });
-}
+  const logData = {
+    requestId: req.requestId,
+    userId: req.user?.id ?? null,
+    method: req.method,
+    path: req.originalUrl,
+    ip: req.ip,
+    userAgent: req.headers["user-agent"],
+    statusCode: appError.statusCode,
+    errorCode: appError.code,
+    stack: error instanceof Error ? error.stack : undefined,
+  };
+
+  if (appError.cause) {
+    Object.assign(logData, {
+      cause: appError.cause,
+    });
+  }
+
+  errorLogger.error(logData, appError.message);
+
+  res
+    .status(appError.statusCode)
+    .json(createErrorResponse(appError, req.requestId));
+};

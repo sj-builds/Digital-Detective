@@ -1,16 +1,61 @@
-/**
- * Per-route-group rate limit configs. Values match 10-Security-Architecture.md §6.
- * Consumed by middleware/rateLimit.middleware.ts, which builds an
- * express-rate-limit instance per entry and keys it as documented.
- */
-export const rateLimitConfig = {
-  login: { windowMs: 15 * 60 * 1000, max: 5, keyBy: "ip+email" as const },
-  register: { windowMs: 60 * 60 * 1000, max: 10, keyBy: "ip" as const },
-  refresh: { windowMs: 60 * 60 * 1000, max: 30, keyBy: "ip+session" as const },
-  actionWrite: { windowMs: 60 * 1000, max: 60, keyBy: "user" as const },
-  authenticatedWrite: { windowMs: 60 * 1000, max: 30, keyBy: "user" as const },
-  authenticatedRead: { windowMs: 60 * 1000, max: 120, keyBy: "user" as const },
-  publicRead: { windowMs: 60 * 1000, max: 60, keyBy: "ip" as const },
-};
+type RateLimitStrategy =
+  | "ip"
+  | "user"
+  | "ip+email"
+  | "ip+session";
+
+interface RateLimitRule {
+  windowMs: number;
+  max: number;
+  keyBy: RateLimitStrategy;
+}
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+
+export const rateLimitConfig = Object.freeze({
+  login: {
+    windowMs: 15 * MINUTE,
+    max: 5,
+    keyBy: "ip+email",
+  },
+
+  register: {
+    windowMs: HOUR,
+    max: 10,
+    keyBy: "ip",
+  },
+
+  refresh: {
+    windowMs: HOUR,
+    max: 30,
+    keyBy: "ip+session",
+  },
+
+  actionWrite: {
+    windowMs: MINUTE,
+    max: 60,
+    keyBy: "user",
+  },
+
+  authenticatedWrite: {
+    windowMs: MINUTE,
+    max: 30,
+    keyBy: "user",
+  },
+
+  authenticatedRead: {
+    windowMs: MINUTE,
+    max: 120,
+    keyBy: "user",
+  },
+
+  publicRead: {
+    windowMs: MINUTE,
+    max: 60,
+    keyBy: "ip",
+  },
+} as const satisfies Record<string, RateLimitRule>);
 
 export type RateLimitKey = keyof typeof rateLimitConfig;
