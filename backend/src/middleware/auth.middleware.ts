@@ -1,23 +1,64 @@
 import type { RequestHandler } from "express";
-import type { Role } from "@prisma/client";
 
-import {
-  AuthError,
-  ForbiddenError,
-} from "../shared/errors/AppError";
+import { prisma } from "../database";
+import { verifyAccessToken } from "../security";
+import { AuthError } from "../shared/errors/AppError";
+import { asyncHandler } from "../shared/utils/asyncHandler";
 
-export function requireRole(...allowedRoles: Role[]): RequestHandler {
-  return (req, _res, next) => {
-    if (!req.user) {
-      next(new AuthError("Authentication required"));
-      return;
+export const authenticate: RequestHandler = asyncHandler(
+  async (req, _res, next) => {
+    const authorization = req.headers.authorization;
+
+    if (!authorization || !authorization.startsWith("Bearer ")) {
+      throw new AuthError("Authentication required");
     }
 
-    if (!allowedRoles.includes(req.user.role as Role)) {
-      next(new ForbiddenError("You do not have permission to access this resource"));
-      return;
+    const token = authorization.slice(7).trim();
+
+    if (!token) {
+      throw new AuthError("Authentication required");
     }
+
+    let payload;
+
+    try {
+      payload = verifyAccessToken(token);
+    } catch {
+      throw new AuthError("Invalid or expired access token");
+    }
+
+    const session = await prisma.session.findUnique({
+      where: {
+        id: payload.sessionId,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            role: true,
+            isActive: true,
+          },
+        },
+      },
+    });
+
+    if (
+      !session ||
+      session.userId !== payload.sub ||
+      session.revokedAt ||
+      session.expiresAt <= new Date() ||
+      !session.user.isActive ||
+      session.user.role !== payload.role
+    ) {
+      throw new AuthError("Invalid or expired session");
+    }
+
+    req.user = {
+      id: session.user.id,
+      role: session.user.role,
+      sessionId: session.id,
+    };
 
     next();
-  };
-}
+  },
+);
